@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -47,11 +49,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.tooling.preview.Preview
 import com.example.bms_jreecoasys_fork.ble.BleExplorerViewModel
 import com.example.bms_jreecoasys_fork.ble.BmsProtocol
 import com.example.bms_jreecoasys_fork.ble.BmsState
 import com.example.bms_jreecoasys_fork.ui.theme.BMS_jreecoasys_forkTheme
-import androidx.compose.ui.tooling.preview.Preview
 
 // --- подсветка ячеек (min / max)
 private val MinCellBg = Color(0xFFFFCDD2)
@@ -100,8 +102,8 @@ fun BmsScreen(vm: BleExplorerViewModel) {
                 onClick = { vm.disconnect() },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .height(52.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .height(50.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                 ),
@@ -123,23 +125,24 @@ private fun BmsContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         StatusRow(state.connected, state.connecting, state.status)
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
 
         val t = state.telemetry
         if (t != null) {
             // 1. ГЛАВНОЕ — разброс напряжений
             DeltaBlock(t.deltaMv)
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
 
-            // 2. напряжения ячеек
+            // 2. напряжения ячеек (сетка 2×3, компактно)
             CellsCard(t)
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
 
             // 3. остальные суммарные параметры
             SummaryCard(t)
@@ -147,7 +150,7 @@ private fun BmsContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp),
+                    .height(180.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -157,7 +160,7 @@ private fun BmsContent(
             }
         }
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -209,35 +212,33 @@ private fun DeltaBlock(deltaMv: Int) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 18.dp, horizontal = 16.dp),
+                .padding(vertical = 12.dp, horizontal = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 "РАЗБРОС НАПРЯЖЕНИЙ",
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
                 color = fg,
             )
-            Spacer(Modifier.height(4.dp))
             Text(
                 text = "$deltaMv мВ",
-                fontSize = 52.sp,
+                fontSize = 46.sp,
+                lineHeight = 52.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
                 color = fg,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(2.dp))
             Text(
                 hint,
                 fontSize = 12.sp,
                 color = fg,
             )
-            Spacer(Modifier.height(4.dp))
             Text(
-                "норма < $DELTA_GOOD_MV мВ   ·   допустимо $DELTA_GOOD_MV–$DELTA_WARN_MV мВ   ·   тревога > $DELTA_WARN_MV мВ",
-                fontSize = 10.sp,
+                "норма < $DELTA_GOOD_MV мВ  ·  допустимо $DELTA_GOOD_MV–$DELTA_WARN_MV мВ  ·  тревога > $DELTA_WARN_MV мВ",
+                fontSize = 9.sp,
                 color = fg.copy(alpha = 0.75f),
                 textAlign = TextAlign.Center,
             )
@@ -245,6 +246,7 @@ private fun DeltaBlock(deltaMv: Int) {
     }
 }
 
+/** Напряжения ячеек — компактная сетка 2 столбца × 3 ряда. */
 @Composable
 private fun CellsCard(t: BmsProtocol.Telemetry) {
     val minMv = t.cellMinMv
@@ -257,53 +259,78 @@ private fun CellsCard(t: BmsProtocol.Telemetry) {
         ),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Text(
                 "Напряжение ячеек",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
 
-            t.cellsMv.forEachIndexed { i, mv ->
-                val isMin = mv == minMv
-                val isMax = mv == maxMv
-                val bg = when {
-                    isMax -> MaxCellBg
-                    isMin -> MinCellBg
-                    else -> Color.Transparent
-                }
-                val fg = when {
-                    isMax -> MaxCellFg
-                    isMin -> MinCellFg
-                    else -> MaterialTheme.colorScheme.onSurface
-                }
-
+            for (row in 0 until 3) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 3.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(bg)
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        "Ячейка ${i + 1}",
-                        modifier = Modifier.weight(1f),
-                        color = fg,
-                        fontWeight = if (isMin || isMax) FontWeight.Bold else FontWeight.Normal,
-                    )
-                    Text(
-                        "%.3f В".format(mv / 1000.0),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = fg,
-                    )
+                    for (col in 0 until 2) {
+                        val idx = row * 2 + col
+                        CellChip(
+                            index = idx,
+                            mv = t.cellsMv[idx],
+                            isMin = t.cellsMv[idx] == minMv,
+                            isMax = t.cellsMv[idx] == maxMv,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
+                if (row < 2) Spacer(Modifier.height(6.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun CellChip(
+    index: Int,
+    mv: Int,
+    isMin: Boolean,
+    isMax: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val bg = when {
+        isMax -> MaxCellBg
+        isMin -> MinCellBg
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val fg = when {
+        isMax -> MaxCellFg
+        isMin -> MinCellFg
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "${index + 1}",
+            fontSize = 13.sp,
+            color = fg.copy(alpha = 0.7f),
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.width(14.dp),
+        )
+        Text(
+            "%.3f В".format(mv / 1000.0),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = fg,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -313,7 +340,7 @@ private fun SummaryCard(t: BmsProtocol.Telemetry) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             SummaryRow("Сумма ячеек", "%.3f В".format(t.sumMv / 1000.0), bold = true)
             SummaryRow("Напряжение пакета", "%.2f В".format(t.packMv / 1000.0))
             SummaryRow(
@@ -321,16 +348,23 @@ private fun SummaryCard(t: BmsProtocol.Telemetry) {
                 "%.3f / %.3f В".format(t.cellMinMv / 1000.0, t.cellMaxMv / 1000.0),
             )
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text(
-                    "Температура 1: %.1f °C".format(t.temp1C),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    "t1  %.1f °C".format(t.temp1C),
+                    fontSize = 21.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
                 )
                 Text(
-                    "Температура 2: %.1f °C".format(t.temp2C),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    "t2  %.1f °C".format(t.temp2C),
+                    fontSize = 21.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -342,12 +376,13 @@ private fun SummaryRow(label: String, value: String, bold: Boolean = false) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp),
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             label,
             modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
@@ -363,7 +398,7 @@ private fun hasAllPermissions(context: Context, permissions: Array<String>): Boo
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
 
-@Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
+@Preview(showBackground = true, backgroundColor = 0xFFFFFFFF, widthDp = 392, heightDp = 780)
 @Composable
 private fun BmsScreenPreview() {
     BMS_jreecoasys_forkTheme {
